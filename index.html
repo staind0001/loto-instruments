@@ -78,7 +78,8 @@
       <div class="badge">Jeu pédagogique</div>
     </div>
     <div class="row">
-      <button class="btn" id="btnZip">📦 Télécharger les cartons (ZIP)</button>
+      <button class="btn" id="btnZip5">📦 Cartons 5×5 (ZIP)</button>
+      <button class="btn" id="btnZip3">📦 Cartons 3×3 (ZIP)</button>
       <button class="btn ok" id="newGame">🔄 Nouvelle partie</button>
     </div>
   </header>
@@ -328,7 +329,7 @@ async function playNext(){
   if(gameEnded){ byId('gameOver').style.display = 'flex'; return; }
   if(queue.length===0){ showEnd(); return; }
 
-  // ↘️ cortar cualquier audio previo antes de cargar el nuevo
+  // Couper tout audio précédent avant de charger le nouveau
   stopAudio();
 
   const item = queue.shift();
@@ -372,7 +373,6 @@ function showEnd(){
 /* Répéter */
 async function repeatLast(){
   if(!lastPlayed || gameEnded) return;
-  // por si acaso, parar cualquier cosa antes
   stopAudio();
   audioEl.src = lastPlayed.audio_url;
   await audioEl.play().catch(()=>{});
@@ -380,7 +380,6 @@ async function repeatLast(){
 
 /* Nouvelle partie */
 async function newGame(){
-  // ↘️ cortar audio y temporizadores ANTES de crear la nueva partida
   stopAudio();
   if (endTimer) { clearTimeout(endTimer); endTimer = null; }
 
@@ -407,34 +406,38 @@ async function newGame(){
   btn.disabled = false;
 }
 
-/* Télécharger les cartons (ZIP) depuis le bucket 'cartons' */
-async function downloadCartonsZip(){
-  const btn = byId('btnZip');
+/* ---- Téléchargement ZIP générique (bucket → ZIP) ---- */
+async function downloadZip(bucketName, label, btnEl){
   try{
-    btn.disabled = true; btn.textContent = 'Préparation…';
+    btnEl.disabled = true; btnEl.textContent = 'Préparation…';
 
-    const paths = await listAllPaths('cartons', '');
+    const paths = await listAllPaths(bucketName, '');
     const pdfs = paths.filter(p => /\.pdf$/i.test(p));
-    if(pdfs.length===0){ alert('Aucun PDF trouvé dans le bucket "cartons".'); btn.textContent='📦 Télécharger les cartons (ZIP)'; btn.disabled=false; return; }
+    if(pdfs.length===0){
+      alert(`Aucun PDF trouvé dans le bucket "${bucketName}".`);
+      return;
+    }
 
     const zip = new JSZip();
     let i=0;
     for(const p of pdfs){
-      const url = pubUrl('cartons', p);
+      const url = pubUrl(bucketName, p);
       const r = await fetch(url);
       if(!r.ok) continue;
       const b = await r.blob();
       zip.file(p.split('/').pop(), b);
-      i++; btn.textContent = `Ajout ${i}/${pdfs.length}…`;
+      i++; btnEl.textContent = `Ajout ${i}/${pdfs.length}…`;
     }
     const blob = await zip.generateAsync({type:'blob'});
-    saveAs(blob, 'cartons-loto.zip');
+    // Usar 'x' ASCII en el nombre del archivo para compatibilidad
+    const safeLabel = label.replace('×','x');
+    saveAs(blob, `cartons-${safeLabel}.zip`);
   }catch(e){
     console.error(e);
     alert('Erreur lors de la création du ZIP.');
   }finally{
-    btn.textContent='📦 Télécharger les cartons (ZIP)';
-    btn.disabled=false;
+    btnEl.textContent = `📦 Cartons ${label} (ZIP)`;
+    btnEl.disabled = false;
   }
 }
 
@@ -443,7 +446,8 @@ byId('btnNext').addEventListener('click', playNext);
 byId('btnPause').addEventListener('click', ()=> audioEl.pause());
 byId('btnRepeat').addEventListener('click', repeatLast);
 byId('newGame').addEventListener('click', newGame);
-byId('btnZip').addEventListener('click', downloadCartonsZip);
+byId('btnZip5').addEventListener('click', () => downloadZip('cartons','5×5', byId('btnZip5')));
+byId('btnZip3').addEventListener('click', () => downloadZip('3x3','3×3', byId('btnZip3')));
 byId('goNew').addEventListener('click', newGame);
 
 /* Start */
